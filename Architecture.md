@@ -7,7 +7,7 @@ eMDB suit une architecture **monorepo** (npm workspaces) avec séparation claire
 - **API REST** (NestJS) — expose toutes les fonctionnalités métier
 - **Worker** (BullMQ + Redis) — tâches asynchrones et planifiées
 - **Packages partagés** — logique métier réutilisable (clients API, mapping, sync, recommandation)
-- **Base de données** (PostgreSQL) — stockage principal, avec vues matérialisées pour la dataviz
+- **Base de données** (PostgreSQL) — stockage principal ; les tables dataviz sont construites/testées par dbt
 - **Frontend** (Next.js) — consomme l'API, également packagé en app Android via Capacitor
 
 ## Stack technique
@@ -26,6 +26,7 @@ eMDB suit une architecture **monorepo** (npm workspaces) avec séparation claire
 | API client | TanStack Query | Cache, mutations, refetch automatique |
 | Auth | JWT (access + refresh) + bcrypt, fait maison | Pas de dépendance à un service d'auth externe |
 | Mobile | Capacitor | Wrapper Android autour du build web |
+| Data | dbt (dbt-postgres) | Transformations, tests et doc pour les tables dataviz |
 | Conteneurisation | Docker Compose | Environnement de développement |
 
 ## Schéma d'architecture
@@ -80,9 +81,10 @@ emdb/
 │   ├── tmdb-mapper/            # Mapping TMDB → modèle interne
 │   ├── tmdb-sync/              # Orchestration import/refresh + notifications
 │   ├── wikidata-client/        # Client Wikidata (festivals, résolution d'IDs)
-│   └── recommender/            # Algorithme de similarité (Jaccard)
+│   ├── recommender/            # Algorithme de similarité (Jaccard)
+│   └── dbt-analytics/          # Projet dbt (tables dataviz, tests, doc)
 │
-├── scripts/                  # Scripts utilitaires (imports one-off)
+├── scripts/                  # Scripts utilitaires (imports one-off, run-dbt.js)
 ├── docker-compose.yml         # Environnement de dev local
 └── package.json                # Workspaces npm
 ```
@@ -126,21 +128,28 @@ emdb/
 
 ## Base de données
 
-28 tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync), 8 vues matérialisées et 2 fonctions PL/pgSQL. Détail complet : [Dictionnaire de données](./Dictionnaire-de-données).
+28 tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync), 8 tables dataviz gérées par dbt et 2 fonctions PL/pgSQL. Détail complet : [Dictionnaire de données](./Dictionnaire-de-données).
 
-**Vues matérialisées** (8) : temps de visionnage et nombre de visionnages, ventilés par période / genre / pays / animation — vs live-action. Rafraîchies toutes les 3h via `REFRESH MATERIALIZED VIEW CONCURRENTLY`.
+**Tables dataviz** (8, ex vues matérialisées) : temps de visionnage et nombre de visionnages, ventilés par période / genre / pays / animation — vs live-action. Reconstruites toutes les 3h par `dbt build` (voir § dbt ci-dessous).
 
 **Fonctions PL/pgSQL** : `fn_episodes_non_vus(user_id, title_id)` (calendrier), `fn_progress_serie(user_id, title_id)` (progression par saison).
 
 ## Migrations
 
-Le schéma (`packages/db/prisma/schema.prisma`) est versionné via **Prisma Migrate** — chaque évolution de table est un fichier SQL horodaté dans `packages/db/prisma/migrations/`, appliqué séquentiellement. Les objets hors du domaine Prisma (extension `pgcrypto`, triggers, fonctions PL/pgSQL, vues matérialisées) restent en SQL brut (`packages/db/sql/db_init.sql`) et sont appliqués après coup par un script idempotent (`apply-raw-sql`).
+Le schéma (`packages/db/prisma/schema.prisma`) est versionné via **Prisma Migrate** — chaque évolution de table est un fichier SQL horodaté dans `packages/db/prisma/migrations/`, appliqué séquentiellement. Les objets hors du domaine Prisma (extension `pgcrypto`, triggers, fonctions PL/pgSQL) restent en SQL brut (`packages/db/sql/db_init.sql`) et sont appliqués après coup par un script idempotent (`apply-raw-sql`).
 
 ```
 docker compose up -d          # PostgreSQL vierge
 npm run prisma:migrate:deploy  # tables (historique de migrations)
-npm run prisma:apply-raw-sql    # triggers, fonctions, vues matérialisées
+npm run prisma:apply-raw-sql    # extension, trigger, fonctions
+npm run dbt -- build            # les 8 tables dataviz
 ```
+
+## dbt
+
+`packages/dbt-analytics` remplace les 8 anciennes vues matérialisées SQL brutes par un vrai projet dbt : `source` (tables Prisma) → `staging` (`stg_*`) → `intermediate` (`int_watches_enriched`, jointure commune) → `marts/dataviz` (8 modèles, un par table dataviz), avec tests génériques (`not_null`, `unique`, `relationships`) et un test singulier custom. Chaque mart garde son nom physique historique (`config(alias=...)`) : l'API continue de lire les mêmes tables sans aucun changement de code.
+
+Le worker appelle `dbt build --select marts.dataviz` (au lieu de `REFRESH MATERIALIZED VIEW CONCURRENTLY`) toutes les 3h — si un test échoue, le job échoue explicitement au lieu de publier une donnée fausse. Détails : `packages/dbt-analytics/README.md`.
 
 La CI reconstruit la base à partir de zéro à chaque run et compare le résultat au schéma courant (`prisma migrate diff --exit-code`) — toute dérive entre les migrations et `schema.prisma` fait échouer le build. Détails et procédure de baseline (base déjà provisionnée avant l'introduction des migrations) : `packages/db/prisma/README.md`.
 

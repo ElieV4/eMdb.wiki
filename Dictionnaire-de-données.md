@@ -329,11 +329,11 @@ Journal des synchronisations TMDB (import/refresh).
 | --- | --- | --- | --- |
 | `trg_user_ratings_updated_at` | `user_ratings` | `fn_set_updated_at()` | Met à jour `updated_at` avant chaque `UPDATE` |
 
-## Vues matérialisées
+## Tables dataviz (dbt)
 
-Rafraîchies toutes les 3h (worker, `REFRESH MATERIALIZED VIEW CONCURRENTLY`).
+Ex vues matérialisées SQL brutes — désormais des tables gérées par [dbt](./Architecture#dbt) (`packages/dbt-analytics`, modèles `marts/dataviz`), reconstruites + testées toutes les 3h par le worker (`dbt build`). Nom physique inchangé.
 
-| Vue | Groupement |
+| Table | Groupement |
 | --- | --- |
 | `mv_watch_time_by_period` | Temps de visionnage par semaine/mois |
 | `mv_watch_time_by_genre` | Temps de visionnage par genre |
