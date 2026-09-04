@@ -1,1 +1,33 @@
-Welcome to the eMdb wiki!
+# eMDB
+
+Application de tracking films/séries — profil multi-utilisateur, fiches détaillées (films, séries, saisons/épisodes, personnes), recommandations, dataviz personnelle et notifications, avec une app Android (Capacitor) en plus du web.
+
+Monorepo TypeScript : API REST (NestJS), worker asynchrone (BullMQ/Redis), frontend (Next.js), packages partagés (client TMDB, mapping, sync, recommandation, client Wikidata).
+
+## Sommaire
+
+- [Architecture](./Architecture) — stack technique, organisation du dépôt, modules, flux de données
+- [Déploiement](./Déploiement) — hébergement 100% gratuit (Render + Vercel + Supabase + Upstash), administration
+
+## Fonctionnalités
+
+- **Films & séries** : recherche (TMDB + local), fiche détaillée (genres, pays, casting, saisons/épisodes), titres/personnes similaires
+- **Suivi personnel** : visionnages, notation, listes personnalisées et partageables, suivi de séries avec calendrier des épisodes non vus
+- **Découverte** : tendances, sorties à venir, sélections festivals & cérémonies (Wikidata)
+- **Recommandations** : algorithme maison (similarité Jaccard pondérée genres/acteurs/réalisateurs), calcul batch asynchrone
+- **Dataviz** : temps de visionnage et nombre de films/épisodes vus, ventilés par période / genre / pays / animation
+- **Notifications** : nouveaux épisodes, premières de saison, retours de série — génération automatique + push (FCM, app Android)
+- **Admin** : refresh des vues matérialisées, recalcul des recommandations, coupe-circuit d'urgence pour le worker embarqué
+
+## Stack
+
+| Couche | Techno |
+| --- | --- |
+| Frontend | Next.js (App Router) + React + TypeScript, Tailwind + shadcn/ui, Zustand, TanStack Query |
+| Backend API | NestJS + TypeScript, Prisma/PostgreSQL |
+| Worker | BullMQ + Redis (import TMDB, refresh périodique, recommandations, notifications) |
+| Mobile | Capacitor (wrapper Android autour du frontend web) |
+| Sources de données | TMDB (films/séries/personnes), Wikidata (festivals) |
+| Hébergement | Vercel (frontend) + Render (API/worker) + Supabase (Postgres) + Upstash (Redis) — voir [Déploiement](./Déploiement) |
+
+Détails complets : [Architecture](./Architecture).
