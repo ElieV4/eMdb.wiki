@@ -6,7 +6,8 @@ Monorepo TypeScript : API REST (NestJS), worker asynchrone (BullMQ/Redis), front
 
 ## Sommaire
 
-- [Architecture](./Architecture) — stack technique, organisation du dépôt, modules, flux de données
+- [Architecture](./Architecture) — stack technique, organisation du dépôt, modules, flux de données, migrations
+- [Dictionnaire de données](./Dictionnaire-de-données) — les 28 tables, vues matérialisées et fonctions PL/pgSQL
 - [Déploiement](./Déploiement) — hébergement 100% gratuit (Render + Vercel + Supabase + Upstash), administration
 
 ## Fonctionnalités

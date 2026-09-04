@@ -36,21 +36,18 @@ Les "background workers" Render dédiés ne sont plus gratuits (7$/mois min). Po
    postgresql://postgres.<project-ref>:[PASSWORD]@aws-0-<région>.pooler.supabase.com:5432/postgres
    ```
    C'est cette chaîne qui sert de `SUPABASE_DB_URL` / `DATABASE_URL` partout (localement pour appliquer le schéma, et sur Render).
-3. Appliquer le schéma (base vierge, pas de données à migrer) :
+3. Appliquer le schéma (base vierge, pas de données à migrer) via l'historique de migrations Prisma, puis les objets hors-Prisma (triggers, fonctions, vues matérialisées) :
    ```bash
-   npx prisma db execute --file packages/db/sql/db_init.sql --url "$SUPABASE_DB_URL"
+   DATABASE_URL="$SUPABASE_DB_URL" npm run prisma:migrate:deploy
+   DATABASE_URL="$SUPABASE_DB_URL" npm run prisma:apply-raw-sql
    ```
-   (pas de `psql` nécessaire — la CLI Prisma déjà présente dans le monorepo suffit.)
-4. **Vérifier qu'il n'y a pas de dérive** entre `db_init.sql` et le schéma réellement utilisé par l'app (`packages/db/prisma/schema.prisma` peut avoir évolué sans que `db_init.sql` soit mis à jour en parallèle — c'est arrivé une fois, cf. commit `fix(db): synchroniser db_init.sql...`) :
-   ```bash
-   npx prisma db pull --schema=/tmp/verify.prisma  # avec DATABASE_URL=$SUPABASE_DB_URL
-   diff packages/db/prisma/schema.prisma /tmp/verify.prisma
-   ```
-   Toute différence de colonne/type doit être corrigée dans `packages/db/sql/db_init.sql` (source de vérité pour un bootstrap neuf) puis réappliquée en base.
-5. Générer le client Prisma en pointant sur cette base si besoin de vérifier :
+   Aucune dérive possible entre `schema.prisma` et la base : les migrations sont générées à partir du schéma et appliquées telles quelles (voir [Architecture § Migrations](./Architecture#migrations)). La CI fait déjà cette vérification (`prisma migrate diff --exit-code`) à chaque run.
+4. Générer le client Prisma en pointant sur cette base si besoin de vérifier :
    ```bash
    DATABASE_URL="$SUPABASE_DB_URL" npm run prisma:generate
    ```
+
+> **Base Supabase déjà provisionnée avant l'introduction des migrations ?** Ne pas rejouer `migrate:deploy` dessus (les tables existent déjà). La baseliner à la place — voir `packages/db/prisma/README.md` § "Production (base déjà provisionnée avant l'introduction des migrations)".
 
 ### 2. Upstash (Redis)
 

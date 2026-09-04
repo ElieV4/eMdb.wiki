@@ -126,11 +126,23 @@ emdb/
 
 ## Base de données
 
-40+ tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync).
+28 tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync), 8 vues matérialisées et 2 fonctions PL/pgSQL. Détail complet : [Dictionnaire de données](./Dictionnaire-de-données).
 
 **Vues matérialisées** (8) : temps de visionnage et nombre de visionnages, ventilés par période / genre / pays / animation — vs live-action. Rafraîchies toutes les 3h via `REFRESH MATERIALIZED VIEW CONCURRENTLY`.
 
 **Fonctions PL/pgSQL** : `fn_episodes_non_vus(user_id, title_id)` (calendrier), `fn_progress_serie(user_id, title_id)` (progression par saison).
+
+## Migrations
+
+Le schéma (`packages/db/prisma/schema.prisma`) est versionné via **Prisma Migrate** — chaque évolution de table est un fichier SQL horodaté dans `packages/db/prisma/migrations/`, appliqué séquentiellement. Les objets hors du domaine Prisma (extension `pgcrypto`, triggers, fonctions PL/pgSQL, vues matérialisées) restent en SQL brut (`packages/db/sql/db_init.sql`) et sont appliqués après coup par un script idempotent (`apply-raw-sql`).
+
+```
+docker compose up -d          # PostgreSQL vierge
+npm run prisma:migrate:deploy  # tables (historique de migrations)
+npm run prisma:apply-raw-sql    # triggers, fonctions, vues matérialisées
+```
+
+La CI reconstruit la base à partir de zéro à chaque run et compare le résultat au schéma courant (`prisma migrate diff --exit-code`) — toute dérive entre les migrations et `schema.prisma` fait échouer le build. Détails et procédure de baseline (base déjà provisionnée avant l'introduction des migrations) : `packages/db/prisma/README.md`.
 
 ## Sécurité
 

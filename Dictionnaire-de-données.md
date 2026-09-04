@@ -1,0 +1,349 @@
+# Dictionnaire de données
+
+Référence complète du schéma PostgreSQL — 28 tables (`packages/db/prisma/schema.prisma`, source de vérité), 2 fonctions PL/pgSQL, 1 trigger et 8 vues matérialisées (`packages/db/sql/db_init.sql`).
+
+> Toutes les clés primaires sont des `UUID` (`gen_random_uuid()`) sauf mention contraire. Tous les timestamps sont `TIMESTAMPTZ` sauf mention contraire.
+
+## Sommaire
+
+- [Utilisateurs](#utilisateurs)
+- [Médias — films & séries](#médias--films--séries)
+- [Personnes & studios](#personnes--studios)
+- [Activité utilisateur](#activité-utilisateur)
+- [Listes](#listes)
+- [Notifications & push](#notifications--push)
+- [Recommandations](#recommandations)
+- [Découverte & divers](#découverte--divers)
+- [Fonctions PL/pgSQL](#fonctions-plpgsql)
+- [Trigger](#trigger)
+- [Vues matérialisées](#vues-matérialisées)
+
+---
+
+## Utilisateurs
+
+### `users`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `email` | text | unique |
+| `password_hash` | text | bcrypt |
+| `pseudo` | text | unique |
+| `avatar_url` | text | nullable |
+| `status` | text | défaut `'active'` |
+| `created_at` | timestamptz | défaut `now()` |
+
+Référencée par : `user_lists`, `user_ratings`, `user_watches`, `user_follows_serie`, `user_follows_person`, `user_follows_studio`, `list_shares`, `notifications` (auteur + destinataire), `push_tokens`.
+
+### `push_tokens`
+
+Jetons FCM pour les notifications push (app Android).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → `users`, cascade |
+| `token` | text | unique |
+| `platform` | text | |
+| `created_at`, `last_seen_at` | timestamptz | défaut `now()` |
+
+---
+
+## Médias — films & séries
+
+### `titles`
+
+Table centrale films/séries.
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `tmdb_id` | int | unique, nullable |
+| `type` | text | `film` \| `serie` |
+| `titre_vo`, `titre_vf` | text | `titre_vf` nullable |
+| `synopsis`, `affiche_url` | text | nullable |
+| `date_sortie` | date | nullable |
+| `duree_minutes` | int | nullable |
+| `statut_serie`, `statut_production` | text | nullable |
+| `note_imdb` | decimal(3,1) | nullable |
+| `is_animation` | boolean | défaut `false` |
+| `next_episode_air_date` | date | nullable — calendrier |
+| `source` | text | défaut `'tmdb'` |
+| `created_at` | timestamptz | défaut `now()` |
+
+Index : `date_sortie`, `note_imdb`, `titre_vo`, `type`.
+
+### `seasons`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `title_id` | UUID | FK → `titles`, cascade |
+| `numero` | int | unique avec `title_id` |
+| `titre`, `synopsis` | text | nullable |
+| `date_sortie` | date | nullable |
+
+### `episodes`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `season_id` | UUID | FK → `seasons`, cascade |
+| `numero` | int | unique avec `season_id` |
+| `titre`, `synopsis`, `image_url` | text | nullable |
+| `date_sortie` | date | nullable, indexé |
+| `duree_minutes` | int | nullable |
+
+### `genres`, `countries`, `studios`
+
+Référentiels liés à TMDB.
+
+| Table | Colonnes propres |
+| --- | --- |
+| `genres` | `nom` (unique), `tmdb_id` (unique, nullable) |
+| `countries` | `code` (CHAR(2), unique), `nom` |
+| `studios` | `tmdb_id` (unique, nullable), `nom`, `logo_url` |
+
+### Tables de jointure titres ↔ référentiels
+
+| Table | Clé composite | Rôle |
+| --- | --- | --- |
+| `title_genres` | (`title_id`, `genre_id`) | genres d'un titre |
+| `title_countries` | (`title_id`, `country_id`) | pays de production |
+| `title_studios` | (`title_id`, `studio_id`) | studios de production |
+
+### `credits`
+
+Casting & équipe technique, y compris au niveau épisode.
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `title_id` | UUID | FK → `titles`, cascade |
+| `person_id` | UUID | FK → `people`, cascade |
+| `episode_id` | UUID | FK → `episodes`, cascade, nullable |
+| `role_id` | UUID | FK → `roles` |
+| `personnage` | text | nullable |
+| `ordre` | int | nullable — tri du casting |
+| `source` | text | défaut `'tmdb'` |
+
+Contrainte unique : (`title_id`, `person_id`, `role_id`, `episode_id`).
+
+### `roles`
+
+Référentiel des rôles de crédit (acteur, réalisateur, scénariste...).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `code` | text | unique |
+| `libelle` | text | |
+
+---
+
+## Personnes & studios
+
+### `people`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `tmdb_id` | int | unique, nullable |
+| `nom` | text | indexé |
+| `genre` | text | nullable |
+| `date_naissance` | date | nullable |
+| `pays_id` | UUID | FK → `countries`, nullable |
+| `photo_url`, `bio`, `wiki_url` | text | nullable — `wiki_url` résolu via Wikidata |
+| `source` | text | défaut `'tmdb'` |
+| `created_at` | timestamptz | défaut `now()` |
+
+---
+
+## Activité utilisateur
+
+### `user_watches`
+
+Visionnages, avec contexte (support/compagnie/émotion).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → `users`, cascade |
+| `title_id` | UUID | FK → `titles`, nullable |
+| `episode_id` | UUID | FK → `episodes`, nullable |
+| `date_vue` | timestamptz | — |
+| `support` | text | nullable (ex. streaming, salle) |
+| `compagnie` | text | nullable |
+| `emotion` | text[] | nullable |
+| `created_at` | timestamptz | défaut `now()` |
+
+Index : `episode_id`, `title_id`, `user_id`, (`user_id`, `date_vue`).
+
+### `user_ratings`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → `users`, cascade |
+| `title_id` / `episode_id` | UUID | FK, nullables (l'un des deux) |
+| `note_perso` | decimal(3,1) | nullable |
+| `commentaire` | text | nullable |
+| `created_at`, `updated_at` | timestamptz | `updated_at` maintenu par trigger |
+
+Contraintes uniques : (`user_id`, `episode_id`), (`user_id`, `title_id`).
+
+### `user_follows_serie`, `user_follows_person`, `user_follows_studio`
+
+Tables de suivi (abonnement), même forme : clé composite (`user_id`, `<entité>_id`) + `followed_at`.
+
+| Table | Entité suivie |
+| --- | --- |
+| `user_follows_serie` | `titles` (séries) — alimente le calendrier des épisodes non vus |
+| `user_follows_person` | `people` |
+| `user_follows_studio` | `studios` |
+
+---
+
+## Listes
+
+### `user_lists`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → `users`, cascade |
+| `nom` | text | |
+| `type` | text | `watchlist` \| `favoris` \| `custom` |
+| `description` | text | nullable |
+
+### `list_items`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `list_id` | UUID | PK composite, FK → `user_lists`, cascade |
+| `title_id` | UUID | PK composite, FK → `titles`, cascade |
+| `position` | int | nullable — réordonnancement |
+| `statut` | text | défaut `'en_cours'` (`en_cours` \| `a_jour` \| `abandonnee`) |
+| `added_at` | timestamptz | défaut `now()` |
+
+### `list_shares`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `list_id` | UUID | PK composite, FK → `user_lists`, cascade |
+| `shared_with_user_id` | UUID | PK composite, FK → `users`, cascade |
+| `permission` | text | défaut `'lecture'` |
+| `shared_at` | timestamptz | défaut `now()` |
+
+---
+
+## Notifications & push
+
+### `notifications`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `user_id` | UUID | FK → `users`, cascade — destinataire |
+| `episode_id` | UUID | FK → `episodes`, nullable |
+| `title_id` | UUID | FK → `titles`, nullable, indexé |
+| `related_user_id` | UUID | FK → `users`, nullable — utilisateur lié (fonctionnalités sociales) |
+| `message` | text | nullable |
+| `type` | text | `new_episode` \| `season_premiere` \| `series_return` |
+| `lu` | boolean | défaut `false` |
+| `created_at` | timestamptz | défaut `now()` |
+
+Nettoyage automatique (worker) : notifications lues > 30j (hebdo), non lues > 90j (mensuel).
+
+### `push_tokens`
+
+Voir [Utilisateurs](#utilisateurs).
+
+---
+
+## Recommandations
+
+Générées en batch (algorithme Jaccard pondéré, cf. [Architecture](./Architecture)).
+
+### `title_recommendations`
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `title_id`, `recommended_id` | UUID | PK composite, FK → `titles` (x2) |
+| `score` | decimal(5,4) | similarité |
+| `generated_at` | timestamptz | défaut `now()` |
+
+### `person_recommendations`
+
+Même forme que `title_recommendations`, sur `people`.
+
+---
+
+## Découverte & divers
+
+### `free_watch_sites`
+
+Sites de streaming gratuit configurables (paramètres).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `nom` | text | |
+| `url_recherche` | text | |
+| `url_directe` | text | nullable |
+| `selecteur_resultat` | text | nullable — sélecteur CSS pour le scraping |
+| `actif` | boolean | défaut `true` |
+
+### `festival_editions_notified`
+
+Suivi des éditions de festivals/cérémonies déjà notifiées (module Découvrir → Sélection), évite les doublons de notification.
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `edition_qid` | text | PK — identifiant Wikidata |
+| `festival_nom` | text | |
+| `notified_at` | timestamptz | défaut `now()` |
+
+### `tmdb_sync_log`
+
+Journal des synchronisations TMDB (import/refresh).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `tmdb_id` | int | indexé avec `type` |
+| `type`, `action`, `status` | text | |
+| `error` | text | nullable |
+| `created_at` | timestamptz | défaut `now()` |
+
+---
+
+## Fonctions PL/pgSQL
+
+| Fonction | Paramètres | Retour | Usage |
+| --- | --- | --- | --- |
+| `fn_episodes_non_vus(p_user_id, p_title_id)` | UUID, UUID | `INT` | Épisodes sortis non vus — calendrier |
+| `fn_progress_serie(p_user_id, p_title_id)` | UUID, UUID | `TABLE(saison INT, vus INT, total INT)` | Progression par saison |
+
+## Trigger
+
+| Trigger | Table | Fonction | Effet |
+| --- | --- | --- | --- |
+| `trg_user_ratings_updated_at` | `user_ratings` | `fn_set_updated_at()` | Met à jour `updated_at` avant chaque `UPDATE` |
+
+## Vues matérialisées
+
+Rafraîchies toutes les 3h (worker, `REFRESH MATERIALIZED VIEW CONCURRENTLY`).
+
+| Vue | Groupement |
+| --- | --- |
+| `mv_watch_time_by_period` | Temps de visionnage par semaine/mois |
+| `mv_watch_time_by_genre` | Temps de visionnage par genre |
+| `mv_watch_time_by_country` | Temps de visionnage par pays |
+| `mv_watch_time_by_animation` | Temps de visionnage : animation vs live-action |
+| `mv_watch_count_by_period` | Nombre de visionnages par période |
+| `mv_watch_count_by_genre` | Nombre de visionnages par genre |
+| `mv_watch_count_by_country` | Nombre de visionnages par pays |
+| `mv_watch_count_by_animation` | Nombre de visionnages : animation vs live-action |
+
+---
+
+_Généré à partir de `packages/db/prisma/schema.prisma` et `packages/db/sql/db_init.sql`. Le schéma évolue via [migrations versionnées](./Architecture#migrations) — cette page doit être mise à jour à chaque migration significative._
