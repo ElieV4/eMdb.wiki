@@ -151,6 +151,8 @@ npm run dbt -- build            # les 8 tables dataviz
 
 Le worker appelle `dbt build --select marts.dataviz` (au lieu de `REFRESH MATERIALIZED VIEW CONCURRENTLY`) toutes les 3h — si un test échoue, le job échoue explicitement au lieu de publier une donnée fausse. Détails : `packages/dbt-analytics/README.md`.
 
+**`int_watches_enriched` (vue, non matérialisée) alimente aussi en direct l'endpoint `GET /dataviz/query`** — le moteur d'exploration dynamique de la page Profil (seul consommateur côté frontend actuel ; `getWatchTime`/`getWatchCount` sur les 8 marts sont gardés pour compatibilité/tests). Remplace un `LEFT JOIN episodes/seasons` + calcul de durée auparavant dupliqué dans 8 requêtes SQL du service — sans perte de fraîcheur (vue = toujours à jour, pas de cycle de refresh). C'est donc une dépendance directe et critique de l'app : sans elle (bootstrap dbt non exécuté), la page Profil répond en 500.
+
 La CI reconstruit la base à partir de zéro à chaque run et compare le résultat au schéma courant (`prisma migrate diff --exit-code`) — toute dérive entre les migrations et `schema.prisma` fait échouer le build. Détails et procédure de baseline (base déjà provisionnée avant l'introduction des migrations) : `packages/db/prisma/README.md`.
 
 ## Sécurité
