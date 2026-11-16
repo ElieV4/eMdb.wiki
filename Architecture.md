@@ -100,7 +100,7 @@ emdb/
 | `studios` | Studios de production |
 | `seasons-episodes` | Hiérarchie saisons/épisodes d'une série |
 | `credits` | Casting & crew, groupés par rôle |
-| `watches` | Visionnages, progression de série, calendrier des épisodes non vus, suivi de séries |
+| `watches` | Visionnages, progression de série, calendrier des épisodes non vus, suivi de séries, historique en tableau (`GET /watches/table`, une ligne par visionnage enrichie : genres, studios, réalisateurs, notes, contexte, listes) |
 | `ratings` | Notation (0-10) titres/épisodes |
 | `lists` | Listes personnalisées avec sous-groupes imbriqués, listes partagées entre utilisateurs avec un mode par liste (`lecture`, `collaboratif`, `ouvert`) un suivi « vu » commun et un fil de commentaires par titre |
 | `discover` | Tendances, sorties à venir, sélections festivals & cérémonies (Wikidata) |
