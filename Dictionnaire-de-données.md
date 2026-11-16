@@ -1,6 +1,6 @@
 # Dictionnaire de données
 
-Référence complète du schéma PostgreSQL — 30 tables (`packages/db/prisma/schema.prisma`, source de vérité), 3 fonctions PL/pgSQL, 2 triggers (`packages/db/sql/db_init.sql` et migration `list_share_modes`) et 8 vues matérialisées.
+Référence complète du schéma PostgreSQL — 31 tables (`packages/db/prisma/schema.prisma`, source de vérité), 3 fonctions PL/pgSQL, 2 triggers (`packages/db/sql/db_init.sql` et migration `list_share_modes`) et 8 vues matérialisées.
 
 > Toutes les clés primaires sont des `UUID` (`gen_random_uuid()`) sauf mention contraire. Tous les timestamps sont `TIMESTAMPTZ` sauf mention contraire.
 
@@ -32,9 +32,10 @@ Référence complète du schéma PostgreSQL — 30 tables (`packages/db/prisma/s
 | `pseudo` | text | unique |
 | `avatar_url` | text | nullable |
 | `status` | text | défaut `'active'` |
+| `commentaires_visibles` | boolean | défaut `false` — commentaires perso visibles des membres de ses listes partagées (réglage) |
 | `created_at` | timestamptz | défaut `now()` |
 
-Référencée par : `user_lists`, `user_ratings`, `user_watches`, `user_follows_serie`, `user_follows_person`, `user_follows_studio`, `list_shares`, `notifications` (auteur + destinataire), `push_tokens`.
+Référencée par : `user_lists`, `user_ratings`, `user_watches`, `user_follows_serie`, `user_follows_person`, `user_follows_studio`, `list_shares`, `list_item_comments`, `list_items.vu_by`, `notifications` (auteur + destinataire), `push_tokens`.
 
 ### `push_tokens`
 
@@ -187,7 +188,7 @@ Index : `episode_id`, `title_id`, `user_id`, (`user_id`, `date_vue`).
 | `user_id` | UUID | FK → `users`, cascade |
 | `title_id` / `episode_id` | UUID | FK, nullables (l'un des deux) |
 | `note_perso` | decimal(3,1) | nullable |
-| `commentaire` | text | nullable |
+| `commentaire` | text | nullable — commentaire perso sur le titre, affiché sur la page du titre, dans l'historique et dans les listes (visible des membres des listes partagées si `users.commentaires_visibles`) |
 | `created_at`, `updated_at` | timestamptz | `updated_at` maintenu par trigger |
 
 Contraintes uniques : (`user_id`, `episode_id`), (`user_id`, `title_id`).
@@ -228,6 +229,20 @@ Tables de suivi (abonnement), même forme : clé composite (`user_id`, `<entité
 | `added_at` | timestamptz | défaut `now()` |
 | `vu_at` | timestamptz | nullable — « vu » dans le cadre de la liste, un seul état pour tous les membres |
 | `vu_by` | UUID | nullable, FK → `users`, `SET NULL` — qui a marqué le titre comme vu |
+
+### `list_item_comments`
+
+Fil de commentaires partagés sur un titre d'une liste, visible par tous ses membres.
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK |
+| `list_id`, `title_id` | UUID | FK composite → `list_items`, cascade |
+| `user_id` | UUID | FK → `users`, cascade — auteur |
+| `contenu` | text | 1 à 2000 caractères |
+| `created_at`, `updated_at` | timestamptz | défaut `now()` |
+
+Droits (RLS via `fn_list_can`) : lecture pour tout membre ; écrire et modifier ses commentaires en `collaboratif` / `ouvert` (jamais au nom d'un autre) ; supprimer : l'auteur, ou le créateur de la liste.
 
 ### `list_groups`
 

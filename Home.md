@@ -7,7 +7,7 @@ Monorepo TypeScript : API REST (NestJS), worker asynchrone (BullMQ/Redis), front
 ## Sommaire
 
 - [Architecture](./Architecture) — stack technique, organisation du dépôt, modules, flux de données, migrations
-- [Dictionnaire de données](./Dictionnaire-de-données) — les 30 tables, vues matérialisées et fonctions PL/pgSQL
+- [Dictionnaire de données](./Dictionnaire-de-données) — les 31 tables, vues matérialisées et fonctions PL/pgSQL
 - [Déploiement](./Déploiement) — hébergement 100% gratuit (Render + Vercel + Supabase + Upstash), administration
 
 ## Fonctionnalités
@@ -15,6 +15,7 @@ Monorepo TypeScript : API REST (NestJS), worker asynchrone (BullMQ/Redis), front
 - **Films & séries** : recherche (TMDB + local), fiche détaillée (genres, pays, casting, saisons/épisodes), titres/personnes similaires
 - **Suivi personnel** : visionnages, notation, listes personnalisées, suivi de séries avec calendrier des épisodes non vus
 - **Listes partagées** : le créateur d'une liste invite d'autres utilisateurs (recherche par pseudo ou email exact) et choisit un mode pour tous : *lecture* (consulter), *collaboratif* (réordonner, changer les statuts, renommer) ou *ouvert* (ajouter et retirer des titres). Supprimer la liste et gérer les membres restent réservés au créateur ; un membre peut quitter la liste. Chaque liste partagée a un suivi « vu » commun : quand un membre marque un titre comme vu, il l'est pour tous.
+- **Commentaires** : un commentaire perso par titre, affiché sur la page du titre, dans l'historique et dans les listes ; chacun choisit dans les réglages s'il est visible des membres de ses listes partagées. Chaque titre d'une liste partagée a aussi un fil de discussion entre membres (écriture selon le mode de partage).
 - **Sous-groupes** : dans n'importe quelle liste, des sous-groupes imbriqués (ex. Sport › Tennis, Sport › Foot) ; un titre peut être rangé dans plusieurs, et apparaît aussi dans les groupes parents.
 - **Découverte** : tendances, sorties à venir, sélections festivals & cérémonies (Wikidata)
 - **Recommandations** : algorithme maison (similarité Jaccard pondérée genres/acteurs/réalisateurs), calcul batch asynchrone
