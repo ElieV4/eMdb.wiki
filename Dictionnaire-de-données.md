@@ -1,6 +1,6 @@
 # Dictionnaire de données
 
-Référence complète du schéma PostgreSQL — 28 tables (`packages/db/prisma/schema.prisma`, source de vérité), 3 fonctions PL/pgSQL, 2 triggers (`packages/db/sql/db_init.sql` et migration `list_share_modes`) et 8 vues matérialisées.
+Référence complète du schéma PostgreSQL — 30 tables (`packages/db/prisma/schema.prisma`, source de vérité), 3 fonctions PL/pgSQL, 2 triggers (`packages/db/sql/db_init.sql` et migration `list_share_modes`) et 8 vues matérialisées.
 
 > Toutes les clés primaires sont des `UUID` (`gen_random_uuid()`) sauf mention contraire. Tous les timestamps sont `TIMESTAMPTZ` sauf mention contraire.
 
@@ -226,6 +226,31 @@ Tables de suivi (abonnement), même forme : clé composite (`user_id`, `<entité
 | `position` | int | nullable — réordonnancement |
 | `statut` | text | défaut `'en_cours'` (`en_cours` \| `a_jour` \| `abandonnee`) |
 | `added_at` | timestamptz | défaut `now()` |
+| `vu_at` | timestamptz | nullable — « vu » dans le cadre de la liste, un seul état pour tous les membres |
+| `vu_by` | UUID | nullable, FK → `users`, `SET NULL` — qui a marqué le titre comme vu |
+
+### `list_groups`
+
+Sous-groupes d'une liste, en arbre (ex. Sport › Tennis).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `id` | UUID | PK ; `UNIQUE (id, list_id)` |
+| `list_id` | UUID | FK → `user_lists`, cascade |
+| `parent_id` | UUID | nullable ; FK composite `(parent_id, list_id)` → `list_groups (id, list_id)`, cascade : parent dans la même liste |
+| `nom` | text | 1 à 100 caractères |
+| `position` | int | défaut 0 — ordre parmi les frères |
+| `created_at` | timestamptz | défaut `now()` |
+
+### `list_item_groups`
+
+Rangement d'un titre de la liste dans un ou plusieurs sous-groupes. Un titre rangé dans un sous-groupe apparaît aussi dans ses groupes parents (calculé à l'affichage).
+
+| Colonne | Type | Contraintes |
+| --- | --- | --- |
+| `group_id` | UUID | PK composite ; FK `(group_id, list_id)` → `list_groups`, cascade |
+| `title_id` | UUID | PK composite ; FK `(list_id, title_id)` → `list_items`, cascade |
+| `list_id` | UUID | même liste que le titre et le groupe (garanti par les deux FK) |
 
 ### `list_shares`
 
@@ -241,10 +266,11 @@ Appartenance seule : les droits des membres viennent de `user_lists.share_mode`.
 | --- | --- | --- | --- |
 | Voir la liste et ses titres | ✅ | ✅ | ✅ |
 | Réordonner, changer le statut, renommer, modifier la description | ❌ | ✅ | ✅ |
-| Ajouter / retirer un titre | ❌ | ❌ | ✅ |
+| Marquer « vu » dans la liste, ranger un titre, renommer un sous-groupe | ❌ | ✅ | ✅ |
+| Ajouter / retirer un titre, créer / supprimer un sous-groupe | ❌ | ❌ | ✅ |
 | Supprimer la liste, gérer les membres, changer le mode | créateur | créateur | créateur |
 
-Appliqué en base par la fonction `fn_list_can()` et les policies RLS de `user_lists`, `list_items` et `list_shares`, et côté API par `apps/api/src/lists/list-permissions.ts`. Les listes `watchlist` et `favoris` ne sont pas partageables.
+Appliqué en base par la fonction `fn_list_can()` et les policies RLS de `user_lists`, `list_items`, `list_shares`, `list_groups` et `list_item_groups`, et côté API par `apps/api/src/lists/list-permissions.ts`. Les listes `watchlist` et `favoris` ne sont pas partageables.
 
 ---
 
