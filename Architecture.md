@@ -102,7 +102,7 @@ emdb/
 | `credits` | Casting & crew, groupés par rôle |
 | `watches` | Visionnages, progression de série, calendrier des épisodes non vus, suivi de séries |
 | `ratings` | Notation (0-10) titres/épisodes |
-| `lists` | Listes personnalisées, partage avec permissions |
+| `lists` | Listes personnalisées, listes partagées entre utilisateurs avec un mode par liste (`lecture`, `collaboratif`, `ouvert`) |
 | `discover` | Tendances, sorties à venir, sélections festivals & cérémonies (Wikidata) |
 | `dataviz` | Statistiques de visionnage via vues matérialisées |
 | `notifications` | Nouveaux épisodes, premières de saison, retours de série + nettoyage automatique |
@@ -128,7 +128,7 @@ emdb/
 
 ## Base de données
 
-28 tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync), 8 tables dataviz gérées par dbt et 2 fonctions PL/pgSQL. Détail complet : [Dictionnaire de données](./Dictionnaire-de-données).
+28 tables (utilisateurs, médias, personnes, cast/crew, séries, activité utilisateur, listes, notifications, recommandations, logs de sync), 8 tables dataviz gérées par dbt et 3 fonctions PL/pgSQL. Détail complet : [Dictionnaire de données](./Dictionnaire-de-données).
 
 **Tables dataviz** (8, ex vues matérialisées) : temps de visionnage et nombre de visionnages, ventilés par période / genre / pays / animation — vs live-action. Reconstruites toutes les 3h par `dbt build` (voir § dbt ci-dessous).
 

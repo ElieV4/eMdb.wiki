@@ -1,6 +1,6 @@
 # Dictionnaire de données
 
-Référence complète du schéma PostgreSQL — 28 tables (`packages/db/prisma/schema.prisma`, source de vérité), 2 fonctions PL/pgSQL, 1 trigger et 8 vues matérialisées (`packages/db/sql/db_init.sql`).
+Référence complète du schéma PostgreSQL — 28 tables (`packages/db/prisma/schema.prisma`, source de vérité), 3 fonctions PL/pgSQL, 2 triggers (`packages/db/sql/db_init.sql` et migration `list_share_modes`) et 8 vues matérialisées.
 
 > Toutes les clés primaires sont des `UUID` (`gen_random_uuid()`) sauf mention contraire. Tous les timestamps sont `TIMESTAMPTZ` sauf mention contraire.
 
@@ -15,7 +15,7 @@ Référence complète du schéma PostgreSQL — 28 tables (`packages/db/prisma/s
 - [Recommandations](#recommandations)
 - [Découverte & divers](#découverte--divers)
 - [Fonctions PL/pgSQL](#fonctions-plpgsql)
-- [Trigger](#trigger)
+- [Triggers](#triggers)
 - [Vues matérialisées](#vues-matérialisées)
 
 ---
@@ -215,6 +215,7 @@ Tables de suivi (abonnement), même forme : clé composite (`user_id`, `<entité
 | `nom` | text | |
 | `type` | text | `watchlist` \| `favoris` \| `custom` |
 | `description` | text | nullable |
+| `share_mode` | text | défaut `'lecture'` (`lecture` \| `collaboratif` \| `ouvert`) — droits de tous les membres, voir ci-dessous |
 
 ### `list_items`
 
@@ -232,8 +233,18 @@ Tables de suivi (abonnement), même forme : clé composite (`user_id`, `<entité
 | --- | --- | --- |
 | `list_id` | UUID | PK composite, FK → `user_lists`, cascade |
 | `shared_with_user_id` | UUID | PK composite, FK → `users`, cascade |
-| `permission` | text | défaut `'lecture'` |
 | `shared_at` | timestamptz | défaut `now()` |
+
+Appartenance seule : les droits des membres viennent de `user_lists.share_mode`.
+
+| Action | `lecture` | `collaboratif` | `ouvert` |
+| --- | --- | --- | --- |
+| Voir la liste et ses titres | ✅ | ✅ | ✅ |
+| Réordonner, changer le statut, renommer, modifier la description | ❌ | ✅ | ✅ |
+| Ajouter / retirer un titre | ❌ | ❌ | ✅ |
+| Supprimer la liste, gérer les membres, changer le mode | créateur | créateur | créateur |
+
+Appliqué en base par la fonction `fn_list_can()` et les policies RLS de `user_lists`, `list_items` et `list_shares`, et côté API par `apps/api/src/lists/list-permissions.ts`. Les listes `watchlist` et `favoris` ne sont pas partageables.
 
 ---
 
@@ -322,12 +333,14 @@ Journal des synchronisations TMDB (import/refresh).
 | --- | --- | --- | --- |
 | `fn_episodes_non_vus(p_user_id, p_title_id)` | UUID, UUID | `INT` | Épisodes sortis non vus — calendrier |
 | `fn_progress_serie(p_user_id, p_title_id)` | UUID, UUID | `TABLE(saison INT, vus INT, total INT)` | Progression par saison |
+| `fn_list_can(p_list_id, p_action)` | UUID, TEXT | `BOOLEAN` | Droits de l'utilisateur courant (`app.user_id`) sur une liste, utilisée par les policies RLS des listes. `SECURITY DEFINER`, exécutable par `emdb_app` seulement (migration `list_share_modes`) |
 
-## Trigger
+## Triggers
 
 | Trigger | Table | Fonction | Effet |
 | --- | --- | --- | --- |
 | `trg_user_ratings_updated_at` | `user_ratings` | `fn_set_updated_at()` | Met à jour `updated_at` avant chaque `UPDATE` |
+| `trg_user_lists_guard_owner_columns` | `user_lists` | `fn_user_lists_guard_owner_columns()` | Empêche un membre d'une liste partagée de modifier `share_mode`, `type` ou `user_id` (migration `list_share_modes`) |
 
 ## Tables dataviz (dbt)
 
