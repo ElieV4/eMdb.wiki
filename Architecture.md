@@ -94,7 +94,7 @@ emdb/
 | Module | Rôle |
 | --- | --- |
 | `auth` | Inscription/connexion, JWT access+refresh, sessions stateless |
-| `users` | Profil, avatar, recherche d'utilisateurs |
+| `users` | Profil, avatar, recherche d'utilisateurs pour le partage de listes (fragment de pseudo ou email exact, comptes actifs, jamais d'email renvoyé) |
 | `titles` | Films & séries : recherche, détail, import TMDB à la demande, recommandations |
 | `people` | Acteurs/réalisateurs : détail, filmographie, résolution Wikidata |
 | `studios` | Studios de production |

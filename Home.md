@@ -13,7 +13,8 @@ Monorepo TypeScript : API REST (NestJS), worker asynchrone (BullMQ/Redis), front
 ## Fonctionnalités
 
 - **Films & séries** : recherche (TMDB + local), fiche détaillée (genres, pays, casting, saisons/épisodes), titres/personnes similaires
-- **Suivi personnel** : visionnages, notation, listes personnalisées et partageables, suivi de séries avec calendrier des épisodes non vus
+- **Suivi personnel** : visionnages, notation, listes personnalisées, suivi de séries avec calendrier des épisodes non vus
+- **Listes partagées** : le créateur d'une liste invite d'autres utilisateurs (recherche par pseudo ou email exact) et choisit un mode pour tous : *lecture* (consulter), *collaboratif* (réordonner, changer les statuts, renommer) ou *ouvert* (ajouter et retirer des titres). Supprimer la liste et gérer les membres restent réservés au créateur ; un membre peut quitter la liste.
 - **Découverte** : tendances, sorties à venir, sélections festivals & cérémonies (Wikidata)
 - **Recommandations** : algorithme maison (similarité Jaccard pondérée genres/acteurs/réalisateurs), calcul batch asynchrone
 - **Dataviz** : temps de visionnage et nombre de films/épisodes vus, ventilés par période / genre / pays / animation
