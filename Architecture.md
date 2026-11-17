@@ -161,6 +161,8 @@ La CI reconstruit la base à partir de zéro à chaque run et compare le résult
 - `helmet` (en-têtes HTTP) + rate limiting global sur l'API
 - CORS restreint aux origines configurées
 - `.env` jamais commité (voir `.env.example`)
+- **Data API Supabase fermée** : l'application n'utilise jamais l'API REST de Supabase (tout passe par Prisma en connexion directe). Les rôles `anon` / `authenticated`, accessibles à quiconque a la clé publishable, n'ont aucun droit sur le schéma `public`, ni sur les objets futurs. dbt refait ce `REVOKE` à chaque build (migration `lock_down_supabase_data_api`, détail dans `packages/db/prisma/README.md`).
+- **RLS** sur toutes les tables, policies par utilisateur sur les tables user-scoped (voir § Listes partagées).
 
 ## Lexique
 

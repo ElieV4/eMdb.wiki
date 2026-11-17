@@ -42,7 +42,12 @@ Les "background workers" Render dédiés ne sont plus gratuits (7$/mois min). Po
    DATABASE_URL="$SUPABASE_DB_URL" npm run prisma:apply-raw-sql
    ```
    Aucune dérive possible entre `schema.prisma` et la base : les migrations sont générées à partir du schéma et appliquées telles quelles (voir [Architecture § Migrations](./Architecture#migrations)). La CI fait déjà cette vérification (`prisma migrate diff --exit-code`) à chaque run.
-4. Générer le client Prisma en pointant sur cette base si besoin de vérifier :
+4. **Vérifier que la Data API Supabase est fermée** : Dashboard > Advisors > Security ne doit signaler aucune erreur, et une requête anonyme doit être refusée (`401`) :
+   ```bash
+   curl -I "https://<project-ref>.supabase.co/rest/v1/user_watches" -H "apikey: <clé publishable>"
+   ```
+   À refaire après chaque migration appliquée en production : Supabase accorde par défaut tous les droits à `anon` / `authenticated` sur chaque nouvel objet (la migration `lock_down_supabase_data_api` retire ce défaut).
+5. Générer le client Prisma en pointant sur cette base si besoin de vérifier :
    ```bash
    DATABASE_URL="$SUPABASE_DB_URL" npm run prisma:generate
    ```
