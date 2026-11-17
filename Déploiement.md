@@ -70,6 +70,14 @@ Les "background workers" Render dédiés ne sont plus gratuits (7$/mois min). Po
    - `TMDB_API_KEY`, `TMDB_ACCESS_TOKEN`, `TMDB_BASE_URL`, `TMDB_IMAGE_BASE_URL`
    - `EMBED_WORKER` = `true`
    - `CORS_ORIGIN` = URL du frontend Vercel (ex. `https://emdb.vercel.app`)
+   - `JWT_REFRESH_SECRET` = second secret fort (facultatif : sans lui, dérivé de `JWT_SECRET`)
+   - Emails (confirmation d'inscription, mot de passe oublié) — Brevo, gratuit jusqu'à 300 emails/jour :
+     - `MAIL_PROVIDER` = `brevo`
+     - `BREVO_API_KEY` = clé API Brevo (SMTP & API › Clés API)
+     - `MAIL_FROM` = expéditeur vérifié chez Brevo, ex. `eMDB <adresse@exemple.fr>`
+     - `WEB_APP_URL` = URL du frontend Vercel, pour les liens des emails
+
+     Sans `MAIL_PROVIDER`, aucun email n'est envoyé (le lien est seulement écrit dans les logs Render) : les nouveaux comptes ne peuvent pas confirmer leur adresse et « mot de passe oublié » ne fonctionne pas.
    - `PORT` = `3001` (ou la valeur imposée par Render)
 4. Une fois déployé, noter l'URL du service (ex. `https://emdb.onrender.com`).
 
